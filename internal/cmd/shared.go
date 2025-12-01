@@ -71,6 +71,11 @@ func AgentCommands() []*cobra.Command {
 			fn:    pprofCPU,
 		},
 		{
+			name:  "heap-dump",
+			short: "writes the results of debug.WriteHeapDump to a file.",
+			fn:    heapDump,
+		},
+		{
 			name:  "version",
 			short: "Prints the Go version used to build the program.",
 			fn:    version,
@@ -247,6 +252,27 @@ func pprof(addr net.TCPAddr, p byte, prefix string) error {
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	return cmd.Run()
+}
+
+func heapDump(addr net.TCPAddr, params []string) error {
+	tmpDumpFile, err := os.CreateTemp("", "heap_dump")
+	if err != nil {
+		return err
+	}
+
+	out, err := cmd(addr, signal.WriteHeapDump)
+	if err != nil {
+		return err
+	}
+	if len(out) == 0 {
+		return errors.New("failed to read the dump")
+	}
+	if err := os.WriteFile(tmpDumpFile.Name(), out, 0); err != nil {
+		return err
+	}
+	fmt.Printf("Heap dump saved to: %s\n", tmpDumpFile.Name())
+
+	return nil
 }
 
 func stats(addr net.TCPAddr, _ []string) error {

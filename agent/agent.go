@@ -204,6 +204,10 @@ func formatBytes(val uint64) string {
 	return fmt.Sprintf("%d bytes", val)
 }
 
+type fileConn interface {
+	File() (f *os.File, err error)
+}
+
 func handle(conn io.ReadWriter, msg []byte) error {
 	switch msg[0] {
 	case signal.StackTrace:
@@ -290,6 +294,19 @@ func handle(conn io.ReadWriter, msg []byte) error {
 			return err
 		}
 		fmt.Fprintf(conn, "New GC percent set to %v. Previous value was %v.\n", perc, debug.SetGCPercent(int(perc)))
+	case signal.WriteHeapDump:
+		fc, ok := conn.(fileConn)
+		if !ok {
+			return fmt.Errorf("unable to get file descriptor for connection: %T", conn)
+		}
+		f, err := fc.File()
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+
+		runtime.GC()
+		debug.WriteHeapDump(f.Fd())
 	}
 	return nil
 }
